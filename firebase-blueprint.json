@@ -1,0 +1,22 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user credits and administrative status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "credits": { "type": "number", "description": "Remaining image generation credits." },
+        "isAdmin": { "type": "boolean", "description": "Whether the user has administrative privileges." }
+      },
+      "required": ["uid", "email", "credits"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Collection of user profiles keyed by their Firebase UID."
+    }
+  }
+}

@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true) ||
+        request.auth.token.email == 'ashutoshgupta265@gmail.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Users collection rules
+    match /users/{userId} {
+      // Users can read their own profile. Admins can read all.
+      allow get: if isOwner(userId) || isAdmin();
+      
+      // Admins can list users
+      allow list: if isAdmin();
+
+      // Users can create their own profile with initial credits (20)
+      allow create: if isOwner(userId) && 
+                      incoming().uid == userId &&
+                      incoming().credits == 20 &&
+                      (incoming().isAdmin == false || request.auth.token.email == 'ashutoshgupta265@gmail.com');
+
+      // Allow updates if the user is an admin OR if the bootstrap admin is updating themselves
+      allow update: if isAdmin() || (
+        isOwner(userId) && 
+        incoming().diff(existing()).affectedKeys().hasOnly(['credits']) &&
+        incoming().credits == existing().credits - 10 &&
+        incoming().credits >= 0
+      );
+    }
+  }
+}
